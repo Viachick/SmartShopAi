@@ -1,0 +1,7 @@
+# @timeout 60000
+POST https://localhost:7166/api/chat
+Content-Type: application/json
+
+{
+  "message": "Привет! Есть ли у вас в наличии монитор Dell и что с моим заказом №101?"
+}
