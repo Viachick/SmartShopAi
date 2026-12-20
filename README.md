@@ -9,22 +9,22 @@ An enterprise-ready AI customer support and order management assistant built wit
 - **Cost & Abuse Protection (Rate Limiting):** Built-in 3-tier budget guard (`UserRateGuard` anti-spam cooldown, daily per-user request quotas, input message length limits, and LLM `MaxTokens` caps).
 - **Multi-Session Context Memory:** Isolates conversation history per user/chat session (`SessionId`) in MySQL.
 - **Telegram Bot Integration:** Runs a background polling worker (`BackgroundService`) for instant interaction via Telegram.
-- **Containerized Infrastructure:** Includes `docker-compose.yml` for one-command deployment of MySQL and Qdrant.
+- **Production-Ready Containerization:** Includes multi-stage `Dockerfile` and `docker-compose.yml` for one-command deployment of the application, MySQL, and Qdrant.
 
 ## Tech Stack
 
 - **Backend:** C#, .NET 10, ASP.NET Core Minimal APIs
-- **AI Orchestration:** Microsoft Semantic Kernel, Google Gemini API (LLM & Embeddings)
+- **AI Orchestration:** Microsoft Semantic Kernel, Google Gemini API (OpenAI-compatible endpoint & Embeddings)
 - **Document Processing:** UglyToad.PdfPig (PDF text extraction & chunking)
 - **Databases:** MySQL (Entity Framework Core / Pomelo), Qdrant Vector Database
 - **Messaging:** Telegram.Bot SDK
 - **DevOps:** Docker, Docker Compose
 
-## Quick Start
+## Local Development (Quick Start)
 
-1. **Start infrastructure (MySQL & Qdrant):**
+1. **Start databases (MySQL & Qdrant):**
    ```bash
-   docker-compose up -d
+   docker compose up -d mysql qdrant
    ```
 
 2. **Configure API keys using .NET User Secrets:**
@@ -38,4 +38,20 @@ An enterprise-ready AI customer support and order management assistant built wit
    dotnet ef database update
    dotnet run
    ```
+
+## Production Deployment (Linux VPS / Docker)
+
+To deploy the entire stack (ASP.NET Core app, MySQL, and Qdrant) on a server:
+
+1. **Create an `.env` file from the template:**
+   ```bash
+   cp .env.example .env
+   ```
+   *(Fill in `DB_PASSWORD`, `GEMINI_API_KEY`, and `TELEGRAM_BOT_TOKEN`).*
+
+2. **Build and start all containers in the background:**
+   ```bash
+   docker compose up -d --build
+   ```
+
 
