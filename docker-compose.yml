@@ -1,23 +1,42 @@
 services:
   mysql:
-    image: mysql:latest
-    container_name: smartshop-mysql
+    image: mysql:8.0
+    restart: always
     environment:
-      MYSQL_ROOT_PASSWORD: root
-      MYSQL_DATABASE: smartshop_db
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
+      MYSQL_DATABASE: smartshop
     ports:
       - "3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   qdrant:
     image: qdrant/qdrant:latest
-    container_name: smartshop-qdrant
+    restart: always
     ports:
       - "6333:6333"
       - "6334:6334"
     volumes:
       - qdrant_data:/qdrant/storage
+
+  bot-api:
+    build: .
+    restart: always
+    depends_on:
+      mysql:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+    environment:
+      ConnectionStrings__DefaultConnection: "Server=mysql;Port=3306;Database=smartshop;User=root;Password=${DB_PASSWORD};"
+      Qdrant__Host: "qdrant"
+      GeminiApiKey: ${GEMINI_API_KEY}
+      TelegramBotToken: ${TELEGRAM_BOT_TOKEN}
 
 volumes:
   mysql_data:

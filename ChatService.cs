@@ -1,7 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.SemanticKernel;
 using Microsoft.SemanticKernel.ChatCompletion;
-using Microsoft.SemanticKernel.Connectors.Google;
+using Microsoft.SemanticKernel.Connectors.OpenAI;
 
 namespace SmartShopAi;
 
@@ -47,9 +47,9 @@ public class ChatService(
 			else chatHistory.AddAssistantMessage(msg.Content);
 		}
 
-		var settings = new GeminiPromptExecutionSettings
+		var settings = new OpenAIPromptExecutionSettings
 		{
-			ToolCallBehavior = GeminiToolCallBehavior.AutoInvokeKernelFunctions,
+			FunctionChoiceBehavior = FunctionChoiceBehavior.Auto(),
 			MaxTokens = 600
 		};
 

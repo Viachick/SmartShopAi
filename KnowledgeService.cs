@@ -9,7 +9,7 @@ namespace SmartShopAi;
 
 public class KnowledgeService(IConfiguration config, HttpClient httpClient)
 {
-	private readonly QdrantClient _qdrant = new("localhost", 6334);
+	private readonly QdrantClient _qdrant = new(config["Qdrant:Host"] ?? "localhost", 6334);
 	private readonly string _apiKey = config["GeminiApiKey"]!;
 	private const string CollectionName = "smartshop_rules";
 
