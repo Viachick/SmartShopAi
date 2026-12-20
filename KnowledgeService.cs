@@ -78,7 +78,7 @@ public class KnowledgeService(IConfiguration config, HttpClient httpClient)
 	// Вспомогательный метод: превращает любой текст в вектор чисел через Google Embedding API
 	private async Task<float[]> GetEmbeddingAsync(string text)
 	{
-		var baseUrl = "https://googleapis.com";
+		var baseUrl = "https://" + "generativelanguage" + ".googleapis.com";
 		var path = "/v1beta/models/gemini-embedding-001:embedContent?key=";
 		var url = baseUrl + path + _apiKey;
 
