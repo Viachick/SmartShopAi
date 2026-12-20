@@ -5,7 +5,10 @@ using Telegram.Bot.Types.Enums;
 
 namespace SmartShopAi;
 
-public class TelegramBotWorker(IConfiguration config, IServiceScopeFactory scopeFactory) : BackgroundService
+public class TelegramBotWorker(
+	IConfiguration config,
+	IServiceScopeFactory scopeFactory,
+	UserRateGuard rateGuard) : BackgroundService
 {
 	protected override async Task ExecuteAsync(CancellationToken stoppingToken)
 	{
@@ -33,6 +36,21 @@ public class TelegramBotWorker(IConfiguration config, IServiceScopeFactory scope
 		if (update.Message is not { Text: { } messageText } message) return;
 
 		var chatId = message.Chat.Id;
+
+		// 1. Защита от слишком длинных сообщений (экономия токенов)
+		if (messageText.Length > 1000)
+		{
+			await bot.SendMessage(chatId, "⚠️ Сообщение слишком длинное (максимум 1000 символов). Пожалуйста, сформулируйте вопрос короче.", cancellationToken: ct);
+			return;
+		}
+
+		// 2. Проверка анти-спам кулдауна (3 сек) и суточного лимита (30 запросов)
+		var access = rateGuard.CheckAccess(chatId);
+		if (!access.IsAllowed)
+		{
+			await bot.SendMessage(chatId, access.Reason, cancellationToken: ct);
+			return;
+		}
 
 		// Показываем статус «печатает...» в Telegram, пока ИИ думает
 		await bot.SendChatAction(chatId, ChatAction.Typing, cancellationToken: ct);

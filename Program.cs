@@ -12,6 +12,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddScoped<ShopPlugin>();
 builder.Services.AddScoped<ChatService>();
 builder.Services.AddHttpClient<KnowledgeService>();
+builder.Services.AddSingleton<UserRateGuard>();
 
 // Регистрируем фоновый сервис Telegram-бота
 builder.Services.AddHostedService<TelegramBotWorker>();

@@ -49,7 +49,8 @@ public class ChatService(
 
 		var settings = new GeminiPromptExecutionSettings
 		{
-			ToolCallBehavior = GeminiToolCallBehavior.EnableKernelFunctions
+			ToolCallBehavior = GeminiToolCallBehavior.AutoInvokeKernelFunctions,
+			MaxTokens = 600
 		};
 
 		var response = await ai.GetChatMessageContentAsync(chatHistory, settings, kernel);

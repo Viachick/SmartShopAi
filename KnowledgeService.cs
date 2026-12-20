@@ -2,6 +2,8 @@
 using System.Text.Json;
 using Qdrant.Client;
 using Qdrant.Client.Grpc;
+using UglyToad.PdfPig;
+using static Qdrant.Client.Grpc.Conditions;
 
 namespace SmartShopAi;
 
@@ -11,30 +13,94 @@ public class KnowledgeService(IConfiguration config, HttpClient httpClient)
 	private readonly string _apiKey = config["GeminiApiKey"]!;
 	private const string CollectionName = "smartshop_rules";
 
-	// 1. Загружаем правила из файла store_rules.txt в Qdrant
+	// 1. Первичная загрузка .txt и .pdf из папки приложения
 	public async Task InitializeKnowledgeBaseAsync()
 	{
-		var filePath = Path.Combine(AppContext.BaseDirectory, "store_rules.txt");
-		if (!File.Exists(filePath)) return;
-
-		// Если коллекция уже создана, не дублируем данные
 		var collections = await _qdrant.ListCollectionsAsync();
 		if (collections.Contains(CollectionName)) return;
 
-		// Читаем текст и режем по пустой строке на отдельные правила (чанки)
-		var text = await File.ReadAllTextAsync(filePath);
-		var chunks = text.Split(["\r\n\r\n", "\n\n"], StringSplitOptions.RemoveEmptyEntries);
+		var baseDir = AppContext.BaseDirectory;
 
+		// Загружаем store_rules.txt, если есть
+		var txtPath = Path.Combine(baseDir, "store_rules.txt");
+		if (File.Exists(txtPath))
+		{
+			var text = await File.ReadAllTextAsync(txtPath);
+			await IndexChunksAsync(SplitTextWithOverlap(text, 500, 80), "store_rules.txt", pageNumber: 1);
+		}
+
+		// Загружаем все .pdf файлы из папки Docs, если она создана
+		var docsDir = Path.Combine(baseDir, "Docs");
+		if (Directory.Exists(docsDir))
+		{
+			foreach (var pdfFile in Directory.GetFiles(docsDir, "*.pdf"))
+			{
+				using var stream = File.OpenRead(pdfFile);
+				await IngestPdfStreamAsync(stream, Path.GetFileName(pdfFile));
+			}
+		}
+	}
+
+	// 2. Индексация PDF-потока (работает и при старте, и при загрузке нового PDF на лету)
+	public async Task<int> IngestPdfStreamAsync(Stream pdfStream, string fileName)
+	{
+		var collections = await _qdrant.ListCollectionsAsync();
+		if (collections.Contains(CollectionName))
+		{
+			await _qdrant.DeleteAsync(CollectionName, MatchKeyword("source", fileName));
+		}
+
+		using var pdf = PdfDocument.Open(pdfStream);
+		int totalChunks = 0;
+
+		foreach (var page in pdf.GetPages())
+		{
+			var cleanText = page.Text.Replace("\r\n", " ").Replace("\n", " ");
+			var chunks = SplitTextWithOverlap(cleanText, chunkSize: 600, overlap: 100);
+			totalChunks += await IndexChunksAsync(chunks, fileName, page.Number);
+		}
+
+		return totalChunks;
+	}
+
+	// 3. Актуальный поиск через QueryAsync с возвратом источника и страницы
+	public async Task<string> SearchRelevantRuleAsync(string question)
+	{
+		var collections = await _qdrant.ListCollectionsAsync();
+		if (!collections.Contains(CollectionName)) return string.Empty;
+
+		var queryVector = await GetEmbeddingAsync(question);
+		if (queryVector.Length == 0) return string.Empty;
+
+		var searchResults = await _qdrant.QueryAsync(
+			collectionName: CollectionName,
+			query: queryVector,
+			limit: 2
+		);
+
+		var foundTexts = searchResults
+			.Where(r => r.Score > 0.45f)
+			.Select(r =>
+			{
+				var source = r.Payload.TryGetValue("source", out var s) ? s.StringValue : "Документ";
+				var page = r.Payload.TryGetValue("page", out var p) ? p.IntegerValue : 1;
+				return $"[Источник: {source}, стр. {page}]\n{r.Payload["text"].StringValue}";
+			});
+
+		return string.Join("\n\n", foundTexts);
+	}
+
+	private async Task<int> IndexChunksAsync(List<string> chunks, string source, int pageNumber)
+	{
 		var points = new List<PointStruct>();
-		ulong id = 1;
 
 		foreach (var chunk in chunks)
 		{
-			var vector = await GetEmbeddingAsync(chunk.Trim());
+			var vector = await GetEmbeddingAsync(chunk);
 			if (vector.Length == 0) continue;
 
-			// При первом векторе создаем коллекцию в Qdrant нужной размерности
-			if (id == 1)
+			var collections = await _qdrant.ListCollectionsAsync();
+			if (!collections.Contains(CollectionName))
 			{
 				await _qdrant.CreateCollectionAsync(CollectionName, new VectorParams
 				{
@@ -45,37 +111,42 @@ public class KnowledgeService(IConfiguration config, HttpClient httpClient)
 
 			points.Add(new PointStruct
 			{
-				Id = id++,
+				Id = new PointId { Uuid = Guid.NewGuid().ToString() },
 				Vectors = vector,
-				Payload = { ["text"] = chunk.Trim() }
+				Payload =
+				{
+					["text"] = chunk,
+					["source"] = source,
+					["page"] = pageNumber
+				}
 			});
 		}
 
 		if (points.Count > 0)
-		{
 			await _qdrant.UpsertAsync(CollectionName, points);
-		}
+
+		return points.Count;
 	}
 
-	// 2. Ищем самый близкий по смыслу абзац под вопрос клиента
-	public async Task<string> SearchRelevantRuleAsync(string question)
+	private static List<string> SplitTextWithOverlap(string text, int chunkSize, int overlap)
 	{
-		var collections = await _qdrant.ListCollectionsAsync();
-		if (!collections.Contains(CollectionName)) return string.Empty;
+		var chunks = new List<string>();
+		int start = 0;
 
-		var queryVector = await GetEmbeddingAsync(question);
-		if (queryVector.Length == 0) return string.Empty;
+		while (start < text.Length)
+		{
+			int length = Math.Min(chunkSize, text.Length - start);
+			string chunk = text.Substring(start, length).Trim();
+			if (!string.IsNullOrWhiteSpace(chunk))
+				chunks.Add(chunk);
 
-		// Берем 1-2 самых релевантных абзаца из Qdrant
-		var searchResults = await _qdrant.SearchAsync(CollectionName, queryVector, limit: 2);
-		var foundTexts = searchResults
-			.Where(r => r.Score > 0.45f) // отсекаем совсем неподходящие по смыслу куски
-			.Select(r => r.Payload["text"].StringValue);
+			if (start + length >= text.Length) break;
+			start += (chunkSize - overlap);
+		}
 
-		return string.Join("\n\n", foundTexts);
+		return chunks;
 	}
 
-	// Вспомогательный метод: превращает любой текст в вектор чисел через Google Embedding API
 	private async Task<float[]> GetEmbeddingAsync(string text)
 	{
 		var baseUrl = "https://" + "generativelanguage" + ".googleapis.com";
@@ -99,5 +170,4 @@ public class KnowledgeService(IConfiguration config, HttpClient httpClient)
 			.Select(v => v.GetSingle())
 			.ToArray();
 	}
-
 }
