@@ -1,4 +1,5 @@
-FROM https://microsoft.com AS build
+ARG REGISTRY=mcr.microsoft
+FROM ${REGISTRY}.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY ["SmartShopAi.csproj", "./"]
 RUN dotnet restore "SmartShopAi.csproj"
