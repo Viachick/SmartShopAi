@@ -18,6 +18,7 @@ An enterprise-ready AI customer support and order management assistant built wit
 - **Document Processing:** UglyToad.PdfPig (PDF text extraction & chunking)
 - **Databases:** MySQL (Entity Framework Core / Pomelo), Qdrant Vector Database
 - **Messaging:** Telegram.Bot SDK
+- **Testing:** xUnit, Moq, EF Core In-Memory Database
 - **DevOps:** Docker, Docker Compose
 
 ## Local Development (Quick Start)
@@ -33,9 +34,10 @@ An enterprise-ready AI customer support and order management assistant built wit
    dotnet user-secrets set "TelegramBotToken" "YOUR_TELEGRAM_BOT_TOKEN"
    ```
 
-3. **Apply EF Core migrations & run the app:**
+3. **Apply EF Core migrations, run tests & start the app:**
    ```bash
    dotnet ef database update
+   dotnet test
    dotnet run
    ```
 
@@ -53,5 +55,3 @@ To deploy the entire stack (ASP.NET Core app, MySQL, and Qdrant) on a server:
    ```bash
    docker compose up -d --build
    ```
-
-
