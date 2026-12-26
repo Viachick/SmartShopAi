@@ -1,6 +1,7 @@
 # SmartShop AI Assistant (.NET 10 + Semantic Kernel + RAG)
 ![.NET Build & Test](https://github.com/Viachick/SmartShopAi/actions/workflows/dotnet.yml/badge.svg)
 
+
 An enterprise-ready AI customer support and order management assistant built with **ASP.NET Core (Minimal API)**, **Microsoft Semantic Kernel**, **MySQL**, and **Qdrant** vector database, featuring a **Telegram Bot** interface, **PDF RAG ingestion**, and **multi-tier rate limiting**.
 
 ## Key Features
