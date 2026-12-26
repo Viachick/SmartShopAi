@@ -17,7 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\SmartShopAi\SmartShopAi.csproj" />
+    <ProjectReference Include="..\SmartShopAi.csproj" />
   </ItemGroup>
 
   <ItemGroup>

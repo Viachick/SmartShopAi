@@ -32,4 +32,10 @@
     </None>
   </ItemGroup>
 
+	<ItemGroup>
+		<Compile Remove="SmartShopAi.Tests\**" />
+		<Content Remove="SmartShopAi.Tests\**" />
+		<None Remove="SmartShopAi.Tests\**" />
+	</ItemGroup>
+
 </Project>
